@@ -2,24 +2,27 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
-     * Seed the application's database.
+     * Orden de ejecución respetando las dependencias de llaves foráneas:
+     * 1) Usuarios y Categorías no dependen de nada.
+     * 2) Productos depende de Categorías.
+     * 3) Ventas depende de Usuarios y Productos (y genera Detalle/MovInventario/LibroDiario).
+     * 4) Auditoría depende de Usuarios.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            UsuarioSeeder::class,
+            CategoriaSeeder::class,
+            ProductoSeeder::class,
+            VentaSeeder::class,
+            AuditoriaSeeder::class,
         ]);
+
+        $this->command->info('✅ Base de datos poblada con datos de CompraFacil.');
     }
 }
