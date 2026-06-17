@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background text-on-surface;
+    margin: 0;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-surface-container-low;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-outline-variant rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-outline;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 h-10 rounded bg-primary text-on-primary text-sm font-semibold transition-all duration-150 hover:bg-[#005236] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-4 h-10 rounded bg-white border border-outline-variant text-on-surface text-sm font-medium transition-all duration-150 hover:bg-surface-container-low active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-4 h-10 rounded bg-error text-on-error text-sm font-semibold transition-all duration-150 hover:bg-[#93000a] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-3 h-9 rounded text-on-surface-variant text-sm font-medium transition-all duration-150 hover:bg-surface-container active:scale-95;
+  }
+
+  .card {
+    @apply bg-white border border-outline-variant rounded-lg shadow-card;
+  }
+
+  .input {
+    @apply w-full h-10 px-3 rounded border border-outline-variant bg-white text-on-surface text-sm placeholder:text-outline transition-all duration-150 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold;
+  }
+
+  .badge-success {
+    @apply badge bg-[#d1fae5] text-[#005236];
+  }
+
+  .badge-warning {
+    @apply badge bg-amber-100 text-amber-800;
+  }
+
+  .badge-error {
+    @apply badge bg-error-container text-on-error-container;
+  }
+
+  .badge-info {
+    @apply badge bg-surface-container-highest text-on-surface-variant;
+  }
+
+  .table-header {
+    @apply text-xs font-semibold uppercase tracking-wider text-on-surface-variant;
+  }
+
+  .table-row {
+    @apply border-b border-outline-variant/50 hover:bg-[#f0fdf9] transition-colors duration-100;
+  }
+
+  .sidebar-link {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded text-sm font-medium text-on-surface-variant transition-all duration-150 hover:bg-surface-container hover:text-on-surface;
+  }
+
+  .sidebar-link.active {
+    @apply bg-[#d1fae5] text-primary font-semibold;
+  }
+}
