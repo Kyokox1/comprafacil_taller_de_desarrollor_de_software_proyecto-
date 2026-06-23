@@ -31,16 +31,20 @@ class VentaService
 
     /**
      * Genera el siguiente código visible de transacción: TXN-2041, TXN-2042...
+     *
+     * Se ordena por el número extraído del propio código (no por created_at),
+     * porque varias ventas creadas en la misma transacción/seeder pueden
+     * compartir el mismo timestamp y producir códigos duplicados.
      */
     public static function generarTxnCodigo(): string
     {
-        $ultima = Venta::orderByDesc('created_at')->first();
+        $ultimoNumero = Venta::query()
+            ->selectRaw("MAX(CAST(SUBSTRING(txn_codigo FROM 'TXN-(\\d+)') AS INTEGER)) as max_num")
+            ->value('max_num');
 
-        if (! $ultima || ! preg_match('/TXN-(\d+)/', $ultima->txn_codigo, $m)) {
-            return 'TXN-2041';
-        }
+        $siguiente = $ultimoNumero ? $ultimoNumero + 1 : 2041;
 
-        return 'TXN-' . ((int) $m[1] + 1);
+        return "TXN-{$siguiente}";
     }
 
     /**
