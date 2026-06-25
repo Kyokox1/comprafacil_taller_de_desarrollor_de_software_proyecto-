@@ -14,9 +14,10 @@ export function AuthProvider({ children }) {
     try {
       const data = await authService.login(email, password)
       setUser(data.usuario)
-      return { ok: true }
+      // Devolvemos ok + el usuario para que LoginPage pueda redirigir según rol
+      return { ok: true, usuario: data.usuario }
     } catch (err) {
-      const msg = err.response?.data?.message || 'Error al iniciar sesión'
+      const msg = err.response?.data?.message || 'Credenciales incorrectas'
       setError(msg)
       return { ok: false, message: msg }
     } finally {

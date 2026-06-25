@@ -4,26 +4,36 @@ import {
   AlertTriangle, BarChart3, Users, ScrollText, LogOut, Store
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
+import { usePermissions, ROL_LABELS } from '../../hooks/usePermissions'
 
-const navItems = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/pos', icon: ShoppingCart, label: 'Punto de Venta' },
-  { to: '/products', icon: Package, label: 'Productos' },
-  
-  { to: '/alerts', icon: AlertTriangle, label: 'Alertas' },
-  { to: '/reports', icon: BarChart3, label: 'Reportes' },
-  { to: '/users', icon: Users, label: 'Usuarios' },
-  { to: '/audit', icon: ScrollText, label: 'Auditoría' },
+// Todos los items de navegación posibles
+const NAV_ITEMS = [
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard',       modulo: 'dashboard' },
+  { to: '/pos',       icon: ShoppingCart,    label: 'Punto de Venta',  modulo: 'pos' },
+  { to: '/products',  icon: Package,         label: 'Productos',       modulo: 'products' },
+  { to: '/alerts',    icon: AlertTriangle,   label: 'Alertas',         modulo: 'alerts' },
+  { to: '/reports',   icon: BarChart3,       label: 'Reportes',        modulo: 'reports' },
+  { to: '/users',     icon: Users,           label: 'Usuarios',        modulo: 'users' },
+  { to: '/audit',     icon: ScrollText,      label: 'Auditoría',       modulo: 'audit' },
 ]
 
 export default function Sidebar() {
   const { user, logout } = useAuth()
+  const { puedeVer, rolLabel } = usePermissions()
   const navigate = useNavigate()
 
-  const handleLogout = () => {
-    logout()
+  // Iniciales del nombre para el avatar
+  const iniciales = user?.nombre
+    ? user.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+    : '??'
+
+  const handleLogout = async () => {
+    await logout()
     navigate('/login')
   }
+
+  // Solo mostrar los items permitidos para el rol actual
+  const itemsVisibles = NAV_ITEMS.filter(item => puedeVer(item.modulo))
 
   return (
     <aside className="flex flex-col w-60 h-screen bg-white border-r border-outline-variant shrink-0">
@@ -38,9 +48,9 @@ export default function Sidebar() {
         </div>
       </div>
 
-      {/* Nav */}
+      {/* Navegación filtrada por rol */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-        {navItems.map(({ to, icon: Icon, label }) => (
+        {itemsVisibles.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
@@ -54,17 +64,25 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* User footer */}
+      {/* Footer con usuario real */}
       <div className="px-3 py-4 border-t border-outline-variant">
         <div className="flex items-center gap-3 px-3 py-2.5 rounded mb-1">
-          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary text-xs font-bold shrink-0">
-            {user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+          {/* Avatar con iniciales */}
+          <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-on-primary text-xs font-bold shrink-0">
+            {iniciales}
           </div>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-on-surface truncate">{user?.name}</p>
-            <p className="text-xs text-on-surface-variant capitalize">{user?.role}</p>
+          <div className="min-w-0 flex-1">
+            {/* Nombre real del usuario logueado */}
+            <p className="text-xs font-semibold text-on-surface truncate">
+              {user?.nombre || 'Usuario'}
+            </p>
+            {/* Rol en español */}
+            <p className="text-xs text-on-surface-variant">
+              {rolLabel}
+            </p>
           </div>
         </div>
+
         <button
           onClick={handleLogout}
           className="sidebar-link w-full text-error hover:bg-red-50 hover:text-error"
