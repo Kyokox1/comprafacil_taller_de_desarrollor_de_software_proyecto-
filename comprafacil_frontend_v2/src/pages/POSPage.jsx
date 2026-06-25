@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Plus, Minus, Trash2, Banknote, Store, ChevronLeft, Printer, QrCode, XCircle, Receipt, RotateCcw, CreditCard } from 'lucide-react'
+import { Plus, Minus, Trash2, Banknote, Store, ChevronLeft, Printer, QrCode, XCircle, Receipt, RotateCcw, CreditCard, LogOut } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useApi, useMutation } from '../hooks/useApi'
+import { useAuth } from '../hooks/useAuth'
+import { usePermissions } from '../hooks/usePermissions'
 import productoService from '../services/productoService'
 import ventaService from '../services/ventaService'
 import { formatCurrency } from '../utils/helpers'
@@ -173,6 +175,13 @@ export default function POSPage() {
   const [showVoid, setShowVoid] = useState(false)
   const [lastSale, setLastSale] = useState(null)
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  const { rolLabel, puedeVer } = usePermissions()
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login')
+  }
 
   const { data: productosData } = useApi(() => productoService.listar({ estado: 'activo' }))
   const productos = productosData?.data || productosData || []
@@ -225,16 +234,35 @@ export default function POSPage() {
       <div className="flex flex-col flex-1 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 bg-white border-b border-outline-variant shrink-0">
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/dashboard')} className="btn-ghost p-1.5 rounded-full"><ChevronLeft size={18} /></button>
+            {puedeVer('dashboard') && (
+              <button onClick={() => navigate('/dashboard')} className="btn-ghost p-1.5 rounded-full" title="Volver al Dashboard"><ChevronLeft size={18} /></button>
+            )}
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded bg-primary flex items-center justify-center"><Store size={15} className="text-white" /></div>
               <span className="font-bold text-on-surface text-sm">CompraFacil POS</span>
             </div>
           </div>
-          <div className="flex items-center gap-4 px-4 py-2 bg-surface-container-low rounded-lg border border-outline-variant text-xs">
-            <div className="flex items-center gap-1.5"><Banknote size={14} className="text-primary" /><span className="text-on-surface-variant">Caja (Efectivo):</span><span className="font-bold text-on-surface">Bs 1,177.00</span></div>
-            <div className="w-px h-4 bg-outline-variant" />
-            <div className="flex items-center gap-1.5"><QrCode size={14} className="text-secondary" /><span className="text-on-surface-variant">Banco (QR/Tarjeta):</span><span className="font-bold text-on-surface">Bs 8,826.00</span></div>
+          <div className="flex items-center gap-3">
+            {/* Saldos */}
+            <div className="flex items-center gap-4 px-4 py-2 bg-surface-container-low rounded-lg border border-outline-variant text-xs">
+              <div className="flex items-center gap-1.5"><Banknote size={14} className="text-primary" /><span className="text-on-surface-variant">Caja:</span><span className="font-bold text-on-surface">Bs 1,177.00</span></div>
+              <div className="w-px h-4 bg-outline-variant" />
+              <div className="flex items-center gap-1.5"><QrCode size={14} className="text-secondary" /><span className="text-on-surface-variant">Banco:</span><span className="font-bold text-on-surface">Bs 8,826.00</span></div>
+            </div>
+            {/* Usuario y cerrar sesión */}
+            <div className="flex items-center gap-2 pl-2 border-l border-outline-variant">
+              <div className="text-right hidden sm:block">
+                <p className="text-xs font-semibold text-on-surface leading-none">{user?.nombre}</p>
+                <p className="text-xs text-on-surface-variant mt-0.5">{rolLabel}</p>
+              </div>
+              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary text-xs font-bold shrink-0">
+                {user?.nombre?.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase() || '?'}
+              </div>
+              <button onClick={handleLogout} title="Cerrar Sesión"
+                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-red-50 hover:text-error text-on-surface-variant transition-colors">
+                <LogOut size={16} />
+              </button>
+            </div>
           </div>
         </div>
 

@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Search, Download, BookOpen, BookMarked, Scale, ScrollText } from 'lucide-react'
+import { Search, Download, BookOpen, BookMarked, Scale, ScrollText, FileDown } from 'lucide-react'
 import Card, { CardHeader } from '../components/ui/Card'
 import Badge from '../components/ui/Badge'
 import DataTable from '../components/ui/DataTable'
 import { useApi } from '../hooks/useApi'
 import auditoriaService from '../services/auditoriaService'
 import contabilidadService from '../services/contabilidadService'
+import { generarPdfLibroDiario, generarPdfLibroMayor, generarPdfBalanceGeneral } from '../services/pdfService'
 import { formatCurrency } from '../utils/helpers'
 
 // ─── TAB: LOGS DE SISTEMA ─────────────────────────────────────────────────────
@@ -78,6 +79,13 @@ function LibroDiario() {
 
   return (
     <div className="space-y-4">
+      {/* Botón PDF */}
+      <div className="flex justify-end">
+        <button onClick={() => generarPdfLibroDiario(data)}
+          className="btn-secondary gap-2 text-sm">
+          <FileDown size={16} /> Exportar PDF
+        </button>
+      </div>
       {/* Resumen */}
       <div className="grid grid-cols-3 gap-4">
         {[
@@ -140,6 +148,12 @@ function LibroMayor() {
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <button onClick={() => generarPdfLibroMayor(data)}
+          className="btn-secondary gap-2 text-sm">
+          <FileDown size={16} /> Exportar PDF
+        </button>
+      </div>
       {data.map(cuenta => (
         <div key={cuenta.cuenta} className={`card p-0 overflow-hidden border-l-4 ${tipoColor[cuenta.tipo] || 'border-outline'}`}>
           <div className="flex items-center justify-between px-5 py-3 bg-surface-container-low border-b border-outline-variant">
@@ -229,6 +243,13 @@ function Balance() {
           </p>
           <p className="text-sm text-on-surface-variant mt-0.5">Al {data.fecha}</p>
         </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={() => generarPdfBalanceGeneral(data)}
+          className="btn-secondary gap-2 text-sm">
+          <FileDown size={16} /> Exportar PDF
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
