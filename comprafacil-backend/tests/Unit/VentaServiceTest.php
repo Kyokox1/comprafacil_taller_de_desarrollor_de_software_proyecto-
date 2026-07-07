@@ -7,6 +7,7 @@ use App\Models\Usuario;
 use App\Services\VentaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
@@ -17,8 +18,6 @@ use Tests\TestCase;
  * ejecutarse (ver phpunit.xml → DB_CONNECTION=pgsql), porque
  * VentaService::generarTxnCodigo() usa SUBSTRING(... FROM 'TXN-(\d+)'),
  * una función específica de PostgreSQL que no existe en SQLite.
- * Crear la base antes de correr los tests:
- *   createdb comprafacil_testing   (o el equivalente en pgAdmin / psql)
  */
 class VentaServiceTest extends TestCase
 {
@@ -30,14 +29,17 @@ class VentaServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
         $this->service = new VentaService();
         $this->usuario = Usuario::factory()->create();
     }
 
-    /** @test */
-    public function crea_una_venta_valida_y_descuenta_stock_correctamente()
+    #[Test]
+    public function crea_una_venta_valida_y_descuenta_stock_correctamente(): void
     {
-        $producto = Producto::factory()->conStock(10)->create(['precio_venta' => 20]);
+        $producto = Producto::factory()->conStock(10)->create([
+            'precio_venta' => 20,
+        ]);
 
         $venta = $this->service->crear(
             items: [['producto_id' => $producto->id, 'cantidad' => 3]],
@@ -47,22 +49,24 @@ class VentaServiceTest extends TestCase
         );
 
         $this->assertEquals('completado', $venta->estado);
-        $this->assertEquals(60, (float) $venta->subtotal); // 20 * 3
-        $this->assertEqualsWithDelta(67.8, (float) $venta->total, 0.01); // subtotal + 13% IVA
-        $this->assertEquals(7, $producto->refresh()->stock); // 10 - 3
+        $this->assertEquals(60, (float) $venta->subtotal);
+        $this->assertEqualsWithDelta(67.8, (float) $venta->total, 0.01);
+        $this->assertEquals(7, $producto->refresh()->stock);
+
         $this->assertDatabaseHas('mov_inventarios', [
             'producto_id' => $producto->id,
             'tipo' => 'venta',
             'cantidad' => -3,
         ]);
+
         $this->assertDatabaseHas('libro_diarios', [
             'venta_id' => $venta->id,
             'anulado' => false,
         ]);
     }
 
-    /** @test */
-    public function rechaza_la_venta_si_la_cantidad_solicitada_supera_el_stock_disponible()
+    #[Test]
+    public function rechaza_la_venta_si_la_cantidad_solicitada_supera_el_stock_disponible(): void
     {
         $producto = Producto::factory()->conStock(5)->create();
 
@@ -73,15 +77,15 @@ class VentaServiceTest extends TestCase
                 montoRecibido: 1000,
                 usuarioId: $this->usuario->id,
             );
+
             $this->fail('Se esperaba una ValidationException por stock insuficiente.');
         } catch (ValidationException $e) {
-            // Esperado: el stock no debe haberse modificado tras la excepción
             $this->assertEquals(5, $producto->refresh()->stock);
         }
     }
 
-    /** @test */
-    public function rechaza_la_venta_de_un_producto_dado_de_baja()
+    #[Test]
+    public function rechaza_la_venta_de_un_producto_dado_de_baja(): void
     {
         $producto = Producto::factory()->deBaja()->create();
 
@@ -95,12 +99,13 @@ class VentaServiceTest extends TestCase
         );
     }
 
-    /** @test */
-    public function calcula_el_cambio_correctamente_cuando_el_pago_es_en_efectivo()
+    #[Test]
+    public function calcula_el_cambio_correctamente_cuando_el_pago_es_en_efectivo(): void
     {
-        $producto = Producto::factory()->conStock(10)->create(['precio_venta' => 10]);
+        $producto = Producto::factory()->conStock(10)->create([
+            'precio_venta' => 10,
+        ]);
 
-        // subtotal = 10, iva = 1.3, total = 11.3
         $venta = $this->service->crear(
             items: [['producto_id' => $producto->id, 'cantidad' => 1]],
             metodoPago: 'efectivo',
@@ -108,13 +113,15 @@ class VentaServiceTest extends TestCase
             usuarioId: $this->usuario->id,
         );
 
-        $this->assertEqualsWithDelta(8.7, (float) $venta->cambio, 0.01); // 20 - 11.3
+        $this->assertEqualsWithDelta(8.7, (float) $venta->cambio, 0.01);
     }
 
-    /** @test */
-    public function no_calcula_cambio_cuando_el_metodo_de_pago_no_es_efectivo()
+    #[Test]
+    public function no_calcula_cambio_cuando_el_metodo_de_pago_no_es_efectivo(): void
     {
-        $producto = Producto::factory()->conStock(10)->create(['precio_venta' => 10]);
+        $producto = Producto::factory()->conStock(10)->create([
+            'precio_venta' => 10,
+        ]);
 
         $venta = $this->service->crear(
             items: [['producto_id' => $producto->id, 'cantidad' => 1]],
@@ -126,10 +133,12 @@ class VentaServiceTest extends TestCase
         $this->assertNull($venta->cambio);
     }
 
-    /** @test */
-    public function anular_repone_el_stock_y_genera_el_asiento_contable_reverso()
+    #[Test]
+    public function anular_repone_el_stock_y_genera_el_asiento_contable_reverso(): void
     {
-        $producto = Producto::factory()->conStock(10)->create(['precio_venta' => 15]);
+        $producto = Producto::factory()->conStock(10)->create([
+            'precio_venta' => 15,
+        ]);
 
         $venta = $this->service->crear(
             items: [['producto_id' => $producto->id, 'cantidad' => 4]],
@@ -138,7 +147,7 @@ class VentaServiceTest extends TestCase
             usuarioId: $this->usuario->id,
         );
 
-        $this->assertEquals(6, $producto->refresh()->stock); // 10 - 4
+        $this->assertEquals(6, $producto->refresh()->stock);
 
         $ventaAnulada = $this->service->anular(
             venta: $venta,
@@ -148,20 +157,22 @@ class VentaServiceTest extends TestCase
         );
 
         $this->assertEquals('anulado', $ventaAnulada->estado);
-        $this->assertEquals(10, $producto->refresh()->stock); // stock repuesto
+        $this->assertEquals(10, $producto->refresh()->stock);
+
         $this->assertDatabaseHas('mov_inventarios', [
             'producto_id' => $producto->id,
             'tipo' => 'devolucion',
             'cantidad' => 4,
         ]);
+
         $this->assertDatabaseHas('libro_diarios', [
             'venta_id' => $venta->id,
             'anulado' => true,
         ]);
     }
 
-    /** @test */
-    public function no_permite_anular_dos_veces_la_misma_venta()
+    #[Test]
+    public function no_permite_anular_dos_veces_la_misma_venta(): void
     {
         $producto = Producto::factory()->conStock(10)->create();
 
@@ -172,9 +183,20 @@ class VentaServiceTest extends TestCase
             usuarioId: $this->usuario->id,
         );
 
-        $this->service->anular($venta, 'otro', null, $this->usuario->id);
+        $this->service->anular(
+            $venta,
+            'otro',
+            null,
+            $this->usuario->id
+        );
 
         $this->expectException(ValidationException::class);
-        $this->service->anular($venta->refresh(), 'otro', null, $this->usuario->id);
+
+        $this->service->anular(
+            $venta->refresh(),
+            'otro',
+            null,
+            $this->usuario->id
+        );
     }
 }

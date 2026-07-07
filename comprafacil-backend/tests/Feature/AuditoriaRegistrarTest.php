@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Auditoria;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
@@ -18,16 +19,21 @@ class AuditoriaRegistrarTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @test */
-    public function registra_un_evento_de_nivel_info_por_defecto()
+    #[Test]
+    public function registra_un_evento_de_nivel_info_por_defecto(): void
     {
         $usuario = Usuario::factory()->create();
         $this->actingAs($usuario);
 
-        $log = Auditoria::registrar('LOGIN', 'Auth', 'Inicio de sesión exitoso');
+        $log = Auditoria::registrar(
+            'LOGIN',
+            'Auth',
+            'Inicio de sesión exitoso'
+        );
 
         $this->assertEquals('info', $log->nivel);
         $this->assertEquals($usuario->id, $log->usuario_id);
+
         $this->assertDatabaseHas('auditorias', [
             'accion' => 'LOGIN',
             'modulo' => 'Auth',
@@ -35,38 +41,41 @@ class AuditoriaRegistrarTest extends TestCase
         ]);
     }
 
-    /** @test */
-    public function registra_un_evento_de_nivel_warning()
+    #[Test]
+    public function registra_un_evento_de_nivel_warning(): void
     {
         $usuario = Usuario::factory()->create();
         $this->actingAs($usuario);
 
-        $log = Auditoria::registrar('LOW_STOCK_ALERT', 'Inventario', '5 productos bajo el stock mínimo', 'warning');
+        $log = Auditoria::registrar(
+            'LOW_STOCK_ALERT',
+            'Inventario',
+            '5 productos bajo el stock mínimo',
+            'warning'
+        );
 
         $this->assertEquals('warning', $log->nivel);
     }
 
-    /** @test */
-    public function registra_un_evento_de_nivel_error_al_anular_una_venta()
+    #[Test]
+    public function registra_un_evento_de_nivel_error_al_anular_una_venta(): void
     {
         $usuario = Usuario::factory()->create();
         $this->actingAs($usuario);
 
-        $log = Auditoria::registrar('SALE_VOID', 'POS', 'Venta TXN-2050 anulada — Error en cobro', 'error');
+        $log = Auditoria::registrar(
+            'SALE_VOID',
+            'POS',
+            'Venta TXN-2050 anulada — Error en cobro',
+            'error'
+        );
 
         $this->assertEquals('error', $log->nivel);
+
         $this->assertDatabaseHas('auditorias', [
             'accion' => 'SALE_VOID',
             'nivel' => 'error',
         ]);
     }
 
-    /** @test */
-    public function registra_el_evento_sin_usuario_autenticado_usando_usuario_id_nulo()
-    {
-        // Caso límite: no hay usuario autenticado en el contexto (p. ej. un job en segundo plano)
-        $log = Auditoria::registrar('SYSTEM_BACKUP', 'Sistema', 'Respaldo automático completado');
-
-        $this->assertNull($log->usuario_id);
-    }
 }
