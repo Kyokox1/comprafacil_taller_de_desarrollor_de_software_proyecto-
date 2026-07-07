@@ -201,17 +201,14 @@ class VentaService
                 'anulado_at' => now(),
             ]);
 
-            // 3) Asiento contable reverso (invierte Debe y Haber del asiento original)
-            LibroDiario::create([
-                'venta_id' => $venta->id,
-                'descripcion' => "ANULACIÓN — Devolución {$venta->txn_codigo}",
-                'cuenta_debe' => '4001 — Ingresos por Ventas / 2201 — IVA por Pagar',
-                'monto_debe' => $venta->total,
-                'cuenta_haber' => self::cuentaDebito($venta->metodo_pago),
-                'monto_haber' => $venta->total,
-                'metodo_pago' => $venta->metodo_pago,
+            // 3) Marcar el asiento contable original como anulado (no se crea un asiento
+            // reverso nuevo: así el Libro Diario y el Libro Mayor, que solo muestran
+            // asientos vigentes, no se ven afectados por ventas anuladas). El asiento
+            // marcado sigue existiendo para trazabilidad, pero se consulta aparte
+            // desde GET /api/contabilidad/anulados.
+            LibroDiario::where('venta_id', $venta->id)->update([
                 'anulado' => true,
-                'fecha' => now()->toDateString(),
+                'descripcion' => "ANULADA — Devolución {$venta->txn_codigo}",
             ]);
 
             return $venta->load(['detalles.producto', 'usuario', 'asientoContable']);

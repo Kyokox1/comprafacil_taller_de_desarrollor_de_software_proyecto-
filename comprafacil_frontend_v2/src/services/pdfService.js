@@ -127,6 +127,53 @@ export function generarPdfLibroDiario(data) {
   doc.save(`LibroDiario_${new Date().toISOString().slice(0, 10)}.pdf`)
 }
 
+// ─── ANULADOS (ventas anuladas, tabla separada del Libro Diario) ──────────────
+export function generarPdfAnulados(data) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  let y = encabezado(doc, 'Ventas Anuladas', `${data.cantidad || 0} ventas · Monto total anulado: ${fmt(data.total_anulado)}`)
+
+  const ventas = data.ventas || []
+
+  if (ventas.length === 0) {
+    doc.setFontSize(11)
+    doc.setTextColor(150)
+    doc.text('No hay ventas anuladas registradas.', 14, y + 10)
+  } else {
+    autoTable(doc, {
+      startY: y,
+      head: [['TXN', 'Fecha Anulación', 'Motivo', 'Usuario', 'Método de Pago', 'Total', 'Productos']],
+      body: ventas.map(v => [
+        v.txn_codigo,
+        v.anulado_at ? new Date(v.anulado_at).toLocaleString('es-BO') : '—',
+        v.motivo_anulacion || '—',
+        v.usuario?.nombre || '—',
+        v.metodo_pago,
+        fmt(v.total),
+        (v.detalles || []).map(d => `${d.cantidad}x ${d.producto?.nombre || 'Producto'}`).join(', '),
+      ]),
+      headStyles: { fillColor: [186, 26, 26], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+      bodyStyles: { fontSize: 8, textColor: GRIS },
+      alternateRowStyles: { fillColor: [255, 240, 240] },
+      columnStyles: {
+        5: { halign: 'right', fontStyle: 'bold' },
+        6: { cellWidth: 70 },
+      },
+      margin: { left: 14, right: 14 },
+    })
+
+    const finalY = doc.lastAutoTable.finalY + 4
+    doc.setFillColor(255, 218, 214)
+    doc.roundedRect(14, finalY, doc.internal.pageSize.getWidth() - 28, 10, 2, 2, 'F')
+    doc.setFontSize(9)
+    doc.setFont('helvetica', 'bold')
+    doc.setTextColor(186, 26, 26)
+    doc.text(`Total anulado: ${fmt(data.total_anulado)}  ·  ${data.cantidad || 0} ventas`, 20, finalY + 6.5)
+  }
+
+  piePagina(doc)
+  doc.save(`VentasAnuladas_${new Date().toISOString().slice(0, 10)}.pdf`)
+}
+
 // ─── LIBRO MAYOR ──────────────────────────────────────────────────────────────
 export function generarPdfLibroMayor(cuentas) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
@@ -254,4 +301,212 @@ export function generarPdfBalanceGeneral(data) {
 
   piePagina(doc)
   doc.save(`BalanceGeneral_${new Date().toISOString().slice(0, 10)}.pdf`)
+}
+
+// ─── REPORTE DE VENTAS (usado en ReportsPage → "Reporte de Ventas") ───────────
+export function generarPdfReporteVentas(ventas) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const totalVentas = ventas.reduce((acc, v) => acc + parseFloat(v.total || 0), 0)
+  let y = encabezado(doc, 'Reporte de Ventas', `${ventas.length} ventas · Total: ${fmt(totalVentas)}`)
+
+  if (ventas.length === 0) {
+    doc.setFontSize(11)
+    doc.setTextColor(150)
+    doc.text('No hay ventas registradas en el período.', 14, y + 10)
+  } else {
+    autoTable(doc, {
+      startY: y,
+      head: [['TXN', 'Fecha', 'Cajero', 'Método de Pago', 'Subtotal', 'IVA', 'Total', 'Estado']],
+      body: ventas.map(v => [
+        v.txn_codigo,
+        v.fecha_venta ? new Date(v.fecha_venta).toLocaleString('es-BO') : '—',
+        v.usuario?.nombre || '—',
+        v.metodo_pago,
+        fmt(v.subtotal),
+        fmt(v.iva),
+        fmt(v.total),
+        v.estado === 'anulado' ? 'Anulada' : 'Completada',
+      ]),
+      headStyles: { fillColor: VERDE, textColor: 255, fontSize: 8, fontStyle: 'bold' },
+      bodyStyles: { fontSize: 8, textColor: GRIS },
+      alternateRowStyles: { fillColor: GRIS_CLARO },
+      columnStyles: { 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right', fontStyle: 'bold' } },
+      didParseCell: (data) => {
+        if (data.column.index === 7 && data.cell.raw === 'Anulada') {
+          data.cell.styles.textColor = [186, 26, 26]
+          data.cell.styles.fontStyle = 'bold'
+        }
+      },
+      margin: { left: 14, right: 14 },
+    })
+
+    const finalY = doc.lastAutoTable.finalY + 4
+    doc.setFillColor(...VERDE_CLARO)
+    doc.roundedRect(14, finalY, doc.internal.pageSize.getWidth() - 28, 10, 2, 2, 'F')
+    doc.setFontSize(9)
+    doc.setFont('helvetica', 'bold')
+    doc.setTextColor(...VERDE)
+    doc.text(`Total del período: ${fmt(totalVentas)}  ·  ${ventas.length} ventas`, 20, finalY + 6.5)
+  }
+
+  piePagina(doc)
+  doc.save(`ReporteVentas_${new Date().toISOString().slice(0, 10)}.pdf`)
+}
+
+// ─── REPORTE DE INVENTARIO (usado en ReportsPage → "Inventario") ──────────────
+export function generarPdfReporteInventario(productos) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const valorTotal = productos.reduce((acc, p) => acc + (p.stock * parseFloat(p.precio_costo || 0)), 0)
+  let y = encabezado(doc, 'Reporte de Inventario', `${productos.length} productos · Valor en stock: ${fmt(valorTotal)}`)
+
+  autoTable(doc, {
+    startY: y,
+    head: [['SKU', 'Producto', 'Categoría', 'Proveedor', 'Lote', 'Stock', 'Stock Mín.', 'Precio Costo', 'Valor en Stock', 'Estado']],
+    body: productos.map(p => [
+      p.sku,
+      p.nombre,
+      p.categoria?.nombre || '—',
+      p.proveedor?.nombre || '—',
+      p.lote || '—',
+      p.stock,
+      p.stock_minimo,
+      fmt(p.precio_costo),
+      fmt(p.stock * parseFloat(p.precio_costo || 0)),
+      p.estado === 'activo' ? (p.stock <= p.stock_minimo ? 'Stock Bajo' : 'OK') : 'Baja',
+    ]),
+    headStyles: { fillColor: VERDE, textColor: 255, fontSize: 8, fontStyle: 'bold' },
+    bodyStyles: { fontSize: 8, textColor: GRIS },
+    alternateRowStyles: { fillColor: GRIS_CLARO },
+    columnStyles: { 7: { halign: 'right' }, 8: { halign: 'right' } },
+    didParseCell: (data) => {
+      if (data.column.index === 9 && (data.cell.raw === 'Stock Bajo' || data.cell.raw === 'Baja')) {
+        data.cell.styles.textColor = data.cell.raw === 'Baja' ? [150, 150, 150] : [186, 26, 26]
+        data.cell.styles.fontStyle = 'bold'
+      }
+    },
+    margin: { left: 14, right: 14 },
+  })
+
+  const finalY = doc.lastAutoTable.finalY + 4
+  doc.setFillColor(...VERDE_CLARO)
+  doc.roundedRect(14, finalY, doc.internal.pageSize.getWidth() - 28, 10, 2, 2, 'F')
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'bold')
+  doc.setTextColor(...VERDE)
+  doc.text(`Valor total del inventario: ${fmt(valorTotal)}  ·  ${productos.length} productos`, 20, finalY + 6.5)
+
+  piePagina(doc)
+  doc.save(`ReporteInventario_${new Date().toISOString().slice(0, 10)}.pdf`)
+}
+
+// ─── REPORTE DE MOVIMIENTOS (usado en ReportsPage → "Movimientos") ────────────
+export function generarPdfReporteMovimientos(movimientos) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  let y = encabezado(doc, 'Reporte de Movimientos de Inventario', `${movimientos.length} movimientos registrados`)
+
+  const tipoLabel = { entrada: 'Entrada', venta: 'Venta', ajuste: 'Ajuste', devolucion: 'Devolución' }
+
+  if (movimientos.length === 0) {
+    doc.setFontSize(11)
+    doc.setTextColor(150)
+    doc.text('No hay movimientos registrados en el período.', 14, y + 10)
+  } else {
+    autoTable(doc, {
+      startY: y,
+      head: [['Fecha', 'Producto', 'Tipo', 'Cantidad', 'Stock Antes', 'Stock Después', 'Usuario', 'Referencia']],
+      body: movimientos.map(m => [
+        m.fecha ? new Date(m.fecha).toLocaleString('es-BO') : '—',
+        m.producto?.nombre || '—',
+        tipoLabel[m.tipo] || m.tipo,
+        m.cantidad > 0 ? `+${m.cantidad}` : m.cantidad,
+        m.stock_antes,
+        m.stock_despues,
+        m.usuario?.nombre || '—',
+        m.referencia || '—',
+      ]),
+      headStyles: { fillColor: VERDE, textColor: 255, fontSize: 8, fontStyle: 'bold' },
+      bodyStyles: { fontSize: 8, textColor: GRIS },
+      alternateRowStyles: { fillColor: GRIS_CLARO },
+      columnStyles: { 3: { halign: 'right', fontStyle: 'bold' } },
+      didParseCell: (data) => {
+        if (data.column.index === 3) {
+          const raw = String(data.cell.raw)
+          data.cell.styles.textColor = raw.startsWith('-') ? [186, 26, 26] : [0, 108, 73]
+        }
+      },
+      margin: { left: 14, right: 14 },
+    })
+  }
+
+  piePagina(doc)
+  doc.save(`ReporteMovimientos_${new Date().toISOString().slice(0, 10)}.pdf`)
+}
+
+// ─── REPORTE DE CONTABILIDAD (resumen combinado: Libro Diario + Balance) ──────
+export function generarPdfReporteContabilidad(libroDiarioData, balanceData) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const ancho = doc.internal.pageSize.getWidth()
+  let y = encabezado(doc, 'Reporte de Contabilidad', `Resumen del período · ${new Date().toLocaleDateString('es-BO')}`)
+
+  // Resumen de Libro Diario
+  doc.setFillColor(...VERDE_CLARO)
+  doc.roundedRect(14, y, ancho - 28, 8, 1.5, 1.5, 'F')
+  doc.setTextColor(...GRIS)
+  doc.setFontSize(10)
+  doc.setFont('helvetica', 'bold')
+  doc.text('Libro Diario (asientos vigentes)', 18, y + 5.5)
+  y += 12
+
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'normal')
+  doc.text(`Total Débitos: ${fmt(libroDiarioData.total_debe)}`, 18, y)
+  doc.text(`Total Créditos: ${fmt(libroDiarioData.total_haber)}`, ancho / 2, y)
+  const cuadradoDiario = Math.abs((libroDiarioData.total_debe || 0) - (libroDiarioData.total_haber || 0)) < 0.01
+  doc.text(cuadradoDiario ? '✓ Cuadrado' : '✗ Descuadrado', ancho - 18, y, { align: 'right' })
+  doc.text(`Cantidad de asientos vigentes: ${(libroDiarioData.asientos || []).length}`, 18, y + 6)
+  y += 18
+
+  // Resumen de Balance General
+  doc.setFillColor(...VERDE_CLARO)
+  doc.roundedRect(14, y, ancho - 28, 8, 1.5, 1.5, 'F')
+  doc.setFontSize(10)
+  doc.setFont('helvetica', 'bold')
+  doc.setTextColor(...GRIS)
+  doc.text(`Balance General (al ${balanceData.fecha})`, 18, y + 5.5)
+  y += 12
+
+  autoTable(doc, {
+    startY: y,
+    head: [['Sección', 'Total (Bs)']],
+    body: [
+      ['Total Activos', fmt(balanceData.total_activos)],
+      ['Total Pasivos', fmt(balanceData.total_pasivos)],
+      ['Total Patrimonio', fmt(balanceData.total_patrimonio)],
+      ['Pasivo + Patrimonio', fmt(balanceData.total_pasivo_patrimonio)],
+    ],
+    headStyles: { fillColor: VERDE, textColor: 255, fontSize: 9, fontStyle: 'bold' },
+    bodyStyles: { fontSize: 9, textColor: GRIS },
+    alternateRowStyles: { fillColor: GRIS_CLARO },
+    columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+    margin: { left: 14, right: 14 },
+  })
+
+  y = doc.lastAutoTable.finalY + 8
+  doc.setFillColor(...(balanceData.cuadrado ? VERDE_CLARO : [255, 218, 214]))
+  doc.roundedRect(14, y, ancho - 28, 10, 2, 2, 'F')
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'bold')
+  doc.setTextColor(...(balanceData.cuadrado ? VERDE : [186, 26, 26]))
+  doc.text(
+    balanceData.cuadrado ? '✓ Balance cuadrado — Activos = Pasivos + Patrimonio' : '✗ Balance descuadrado — revisar asientos',
+    ancho / 2, y + 6.5, { align: 'center' }
+  )
+
+  doc.setFontSize(8)
+  doc.setFont('helvetica', 'normal')
+  doc.setTextColor(120)
+  doc.text('Nota: las ventas anuladas no forman parte de este reporte; ver el reporte de "Ventas Anuladas" por separado.', 14, y + 20)
+
+  piePagina(doc)
+  doc.save(`ReporteContabilidad_${new Date().toISOString().slice(0, 10)}.pdf`)
 }

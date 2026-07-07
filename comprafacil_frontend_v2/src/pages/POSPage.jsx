@@ -72,7 +72,7 @@ function VoidModal({ sale, onConfirm, onCancel, loading }) {
           <div className="p-4 bg-error-container rounded-lg"><p className="text-sm text-on-error-container">Esta acción revertirá el stock y generará un <strong>asiento contable de reverso</strong> en el Libro Diario.</p></div>
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Motivo de anulación *</label>
-            <select value={reason} onChange={e => setReason(e.target.value)} className="input">
+            <select value={reason} onChange={e => setReason(e.target.value)} data-testid="void-reason-select" className="input">
               <option value="">Seleccionar motivo...</option>
               <option value="devolucion_producto">Devolución de producto</option>
               <option value="error_cobro">Error en cobro</option>
@@ -84,7 +84,7 @@ function VoidModal({ sale, onConfirm, onCancel, loading }) {
         </div>
         <div className="flex gap-3 p-6 pt-0">
           <button className="btn-secondary flex-1" onClick={onCancel}>Cancelar</button>
-          <button className="btn-danger flex-1" disabled={!reason || loading} onClick={() => onConfirm(reason)}>
+          <button className="btn-danger flex-1" disabled={!reason || loading} data-testid="void-confirm-btn" onClick={() => onConfirm(reason)}>
             {loading ? 'Anulando...' : <><XCircle size={15} /> Confirmar Anulación</>}
           </button>
         </div>
@@ -120,6 +120,7 @@ function PaymentModal({ total, onConfirm, onCancel, loading }) {
               const Icon = m.icon
               return (
                 <button key={m.id} onClick={() => { setMethod(m.id); setCash('') }}
+                  data-testid={`payment-method-${m.id}`}
                   className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${method === m.id ? 'border-primary bg-[#f0fdf9]' : 'border-outline-variant bg-white hover:bg-surface-container-low'}`}>
                   <Icon size={24} className={method === m.id ? 'text-primary' : 'text-on-surface-variant'} />
                   <span className="text-xs font-semibold">{m.label}</span>
@@ -138,7 +139,7 @@ function PaymentModal({ total, onConfirm, onCancel, loading }) {
           {method === 'efectivo' && (
             <div>
               <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Monto recibido (Bs)</label>
-              <input type="number" value={cash} onChange={e => setCash(e.target.value)} placeholder="0.00" className="input text-xl font-bold" autoFocus />
+              <input type="number" value={cash} onChange={e => setCash(e.target.value)} placeholder="0.00" data-testid="payment-cash-input" className="input text-xl font-bold" autoFocus />
               {change > 0 && (
                 <div className="flex justify-between items-center mt-2 p-3 bg-[#d1fae5] rounded-lg">
                   <span className="text-sm font-semibold text-primary">Cambio a devolver</span>
@@ -157,7 +158,7 @@ function PaymentModal({ total, onConfirm, onCancel, loading }) {
         </div>
         <div className="flex gap-3 p-6 pt-0">
           <button className="btn-secondary flex-1" onClick={onCancel}>Cancelar</button>
-          <button className="btn-primary flex-1" disabled={!canConfirm || loading} onClick={() => onConfirm(method, cashNum)}>
+          <button className="btn-primary flex-1" disabled={!canConfirm || loading} data-testid="payment-confirm-btn" onClick={() => onConfirm(method, cashNum)}>
             {loading ? 'Procesando...' : <><Receipt size={15} /> Confirmar y Generar Recibo</>}
           </button>
         </div>
@@ -279,6 +280,7 @@ export default function POSPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
             {filtered.map(producto => (
               <button key={producto.id} onClick={() => addToCart(producto)}
+                data-testid="pos-product-card" data-producto-nombre={producto.nombre}
                 className="bg-white border border-outline-variant rounded-lg p-4 text-left hover:border-primary hover:shadow-dropdown transition-all duration-150 active:scale-95 group">
                 <div className="text-3xl mb-3">{emojiPorCategoria[producto.categoria?.nombre] || '📦'}</div>
                 <p className="text-sm font-medium text-on-surface leading-snug mb-1 group-hover:text-primary">{producto.nombre}</p>
@@ -324,11 +326,11 @@ export default function POSPage() {
           <div className="flex justify-between text-sm text-on-surface-variant"><span>Subtotal</span><span>{formatCurrency(subtotal)}</span></div>
           <div className="flex justify-between text-sm text-on-surface-variant"><span>IVA (13%)</span><span>{formatCurrency(tax)}</span></div>
           <div className="flex justify-between text-lg font-bold text-on-surface pt-2 border-t border-outline-variant"><span>TOTAL</span><span className="text-primary">{formatCurrency(total)}</span></div>
-          <button onClick={() => setShowPayment(true)} disabled={cart.length === 0} className="btn-primary w-full h-14 text-base mt-2">
+          <button onClick={() => setShowPayment(true)} disabled={cart.length === 0} data-testid="pos-checkout-btn" className="btn-primary w-full h-14 text-base mt-2">
             <Receipt size={18} /> Cobrar y Generar Recibo
           </button>
           {lastSale && lastSale.estado === 'completado' && (
-            <button onClick={() => setShowVoid(true)}
+            <button onClick={() => setShowVoid(true)} data-testid="pos-void-last-sale-btn"
               className="w-full flex items-center justify-center gap-2 h-9 text-xs text-error border border-error/30 rounded hover:bg-red-50 transition-colors">
               <RotateCcw size={14} /> Anular última venta ({lastSale.txn_codigo})
             </button>

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Search, Download, BookOpen, BookMarked, Scale, ScrollText, FileDown } from 'lucide-react'
+import { Search, Download, BookOpen, BookMarked, Scale, ScrollText, FileDown, Ban } from 'lucide-react'
 import Card, { CardHeader } from '../components/ui/Card'
 import Badge from '../components/ui/Badge'
 import DataTable from '../components/ui/DataTable'
 import { useApi } from '../hooks/useApi'
 import auditoriaService from '../services/auditoriaService'
 import contabilidadService from '../services/contabilidadService'
-import { generarPdfLibroDiario, generarPdfLibroMayor, generarPdfBalanceGeneral } from '../services/pdfService'
+import { generarPdfLibroDiario, generarPdfLibroMayor, generarPdfBalanceGeneral, generarPdfAnulados } from '../services/pdfService'
 import { formatCurrency } from '../utils/helpers'
 
 // ─── TAB: LOGS DE SISTEMA ─────────────────────────────────────────────────────
@@ -48,6 +48,7 @@ function LogsAudit() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
           <input type="text" placeholder="Buscar eventos..." value={search}
             onChange={e => setSearch(e.target.value)}
+            data-testid="audit-search"
             className="pl-9 pr-4 h-9 text-sm border border-outline-variant rounded focus:outline-none focus:border-primary w-56" />
         </div>
         <div className="flex gap-1">
@@ -289,12 +290,74 @@ function Balance() {
   )
 }
 
+// ─── TAB: ANULADOS (ventas anuladas, separadas del Libro Diario) ────────────
+function Anulados() {
+  const { data, loading } = useApi(() => contabilidadService.anulados())
+
+  if (loading) return <p className="text-center py-8 text-on-surface-variant text-sm">Cargando ventas anuladas...</p>
+
+  const ventas = data?.ventas || []
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <button onClick={() => generarPdfAnulados(data)}
+          className="btn-secondary gap-2 text-sm">
+          <FileDown size={16} /> Exportar PDF
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="card p-5 border-t-4 border-error">
+          <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Ventas Anuladas</p>
+          <p className="text-2xl font-bold mt-1 text-error">{data?.cantidad ?? 0}</p>
+        </div>
+        <div className="card p-5 border-t-4 border-error">
+          <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Monto Total Anulado</p>
+          <p className="text-2xl font-bold mt-1 text-error">{formatCurrency(data?.total_anulado || 0)}</p>
+        </div>
+      </div>
+
+      {ventas.length === 0
+        ? <div className="card p-12 text-center"><p className="text-4xl mb-3">🚫</p><p className="text-on-surface-variant">No hay ventas anuladas registradas.</p></div>
+        : ventas.map(v => (
+          <div key={v.id} className="card p-0 overflow-hidden border-error/30">
+            <div className="flex items-center justify-between px-5 py-3 bg-surface-container-low border-b border-outline-variant">
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-xs bg-error-container text-on-error-container px-2 py-0.5 rounded font-bold">{v.txn_codigo}</span>
+                <Badge variant="error">ANULADA</Badge>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-on-surface-variant">Anulada: {v.anulado_at ? new Date(v.anulado_at).toLocaleString('es-BO') : '—'}</span>
+              </div>
+            </div>
+            <div className="p-4 space-y-2">
+              <p className="text-sm"><span className="font-semibold">Motivo:</span> {v.motivo_anulacion}</p>
+              <p className="text-sm"><span className="font-semibold">Usuario:</span> {v.usuario?.nombre || '—'}</p>
+              <p className="text-sm"><span className="font-semibold">Total de la venta:</span> {formatCurrency(v.total)}</p>
+              <div className="pt-2 border-t border-outline-variant mt-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-1">Productos</p>
+                {(v.detalles || []).map(d => (
+                  <p key={d.id} className="text-xs text-on-surface-variant">
+                    {d.cantidad} × {d.producto?.nombre || 'Producto'} — {formatCurrency(d.subtotal_detalle)}
+                  </p>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  )
+}
+
 // ─── PÁGINA PRINCIPAL ─────────────────────────────────────────────────────────
 const TABS = [
-  { id: 'logs',    label: 'Logs de Sistema', icon: ScrollText },
-  { id: 'diario',  label: 'Libro Diario',    icon: BookOpen },
-  { id: 'mayor',   label: 'Libro Mayor',     icon: BookMarked },
-  { id: 'balance', label: 'Balance General', icon: Scale },
+  { id: 'logs',     label: 'Logs de Sistema', icon: ScrollText },
+  { id: 'diario',   label: 'Libro Diario',    icon: BookOpen },
+  { id: 'mayor',    label: 'Libro Mayor',     icon: BookMarked },
+  { id: 'balance',  label: 'Balance General', icon: Scale },
+  { id: 'anulados', label: 'Anulados',        icon: Ban },
 ]
 
 export default function AuditPage() {
@@ -328,10 +391,11 @@ export default function AuditPage() {
           ))}
         </div>
         <div className="p-5">
-          {tab === 'logs'    && <LogsAudit />}
-          {tab === 'diario'  && <LibroDiario />}
-          {tab === 'mayor'   && <LibroMayor />}
-          {tab === 'balance' && <Balance />}
+          {tab === 'logs'     && <LogsAudit />}
+          {tab === 'diario'   && <LibroDiario />}
+          {tab === 'mayor'    && <LibroMayor />}
+          {tab === 'balance'  && <Balance />}
+          {tab === 'anulados' && <Anulados />}
         </div>
       </Card>
     </div>

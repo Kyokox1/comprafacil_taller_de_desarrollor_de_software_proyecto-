@@ -75,6 +75,7 @@ export default function LoginPage() {
               <div className="relative">
                 <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
                 <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  data-testid="login-email"
                   className="input pl-9" placeholder="usuario@comprafacil.bo" required />
               </div>
             </div>
@@ -87,6 +88,7 @@ export default function LoginPage() {
                 <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
                 <input type={showPass ? 'text' : 'password'} value={password}
                   onChange={e => setPassword(e.target.value)}
+                  data-testid="login-password"
                   className="input pl-9 pr-10" placeholder="••••••••" required />
                 <button type="button" onClick={() => setShowPass(!showPass)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface">
@@ -101,7 +103,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            <button type="submit" disabled={loading} className="btn-primary w-full h-11 text-base">
+            <button type="submit" disabled={loading} data-testid="login-submit" className="btn-primary w-full h-11 text-base">
               {loading ? (
                 <span className="flex items-center gap-2">
                   <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">

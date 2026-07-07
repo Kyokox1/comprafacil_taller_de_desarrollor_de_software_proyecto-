@@ -105,6 +105,7 @@ export default function InventoryPage() {
                 placeholder="Buscar producto..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
+                data-testid="inventory-search"
                 className="pl-9 pr-4 h-9 text-sm border border-outline-variant rounded focus:outline-none focus:border-primary w-56"
               />
             </div>

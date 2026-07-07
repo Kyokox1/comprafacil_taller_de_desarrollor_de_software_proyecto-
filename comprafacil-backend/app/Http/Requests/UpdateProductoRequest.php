@@ -18,9 +18,11 @@ class UpdateProductoRequest extends FormRequest
 
         return [
             'categoria_id' => ['sometimes', 'required', 'uuid', 'exists:categorias,id'],
+            'proveedor_id' => ['nullable', 'uuid', 'exists:proveedores,id'],
             'nombre' => ['sometimes', 'required', 'string', 'max:150'],
             'sku' => ['sometimes', 'required', 'string', 'max:20', Rule::unique('productos', 'sku')->ignore($productoId)],
             'barcode' => ['nullable', 'string', 'max:20', Rule::unique('productos', 'barcode')->ignore($productoId)],
+            'lote' => ['nullable', 'string', 'max:50'],
             'precio_venta' => ['sometimes', 'required', 'numeric', 'gt:0'],
             'precio_costo' => ['sometimes', 'required', 'numeric', 'gt:0'],
             'stock' => ['sometimes', 'required', 'integer', 'min:0'],

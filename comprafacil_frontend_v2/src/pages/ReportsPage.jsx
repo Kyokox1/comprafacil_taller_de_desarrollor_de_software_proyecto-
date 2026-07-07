@@ -1,9 +1,19 @@
-import { Download } from 'lucide-react'
+import { useState } from 'react'
+import { Download, Loader2 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import Card, { CardHeader } from '../components/ui/Card'
 import { useApi } from '../hooks/useApi'
 import dashboardService from '../services/dashboardService'
 import ventaService from '../services/ventaService'
+import productoService from '../services/productoService'
+import movimientoService from '../services/movimientoService'
+import contabilidadService from '../services/contabilidadService'
+import {
+  generarPdfReporteVentas,
+  generarPdfReporteInventario,
+  generarPdfReporteMovimientos,
+  generarPdfReporteContabilidad,
+} from '../services/pdfService'
 import { formatCurrency } from '../utils/helpers'
 
 function KpiCard({ label, value, sub, borderColor }) {
@@ -21,9 +31,38 @@ function Skeleton() {
 }
 
 export default function ReportsPage() {
+  const [generando, setGenerando] = useState(null)
+
   const { data: kpis, loading: kLoading } = useApi(() => dashboardService.kpis())
   const { data: semana, loading: sLoading } = useApi(() => dashboardService.ventasSemana())
   const { data: ventas, loading: vLoading } = useApi(() => ventaService.listar({ estado: 'completado', per_page: 100 }))
+
+  const handleExportar = async (tipo) => {
+    setGenerando(tipo)
+    try {
+      if (tipo === 'ventas') {
+        const res = await ventaService.listar({ per_page: 500 })
+        generarPdfReporteVentas(res?.data || res || [])
+      } else if (tipo === 'inventario') {
+        const res = await productoService.listar({ per_page: 500 })
+        generarPdfReporteInventario(res?.data || res || [])
+      } else if (tipo === 'movimientos') {
+        const res = await movimientoService.listar({ per_page: 500 })
+        generarPdfReporteMovimientos(res?.data || res || [])
+      } else if (tipo === 'contabilidad') {
+        const [libroDiario, balance] = await Promise.all([
+          contabilidadService.libroDiario(),
+          contabilidadService.balanceGeneral(),
+        ])
+        generarPdfReporteContabilidad(libroDiario, balance)
+      }
+    } catch (err) {
+      console.error('Error generando el reporte:', err)
+      alert('No se pudo generar el reporte. Intenta nuevamente.')
+    } finally {
+      setGenerando(null)
+    }
+  }
 
   // Calcular top productos desde el detalle de las ventas
   const topProductos = (() => {
@@ -110,20 +149,25 @@ export default function ReportsPage() {
 
       {/* Exportar */}
       <Card>
-        <CardHeader title="Exportar Reportes" subtitle="Descarga informes en diferentes formatos" />
+        <CardHeader title="Exportar Reportes" subtitle="Descarga informes en formato PDF" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
-            { label: 'Reporte de Ventas', icon: '📊' },
-            { label: 'Inventario', icon: '📦' },
-            { label: 'Movimientos', icon: '📋' },
-            { label: 'Contabilidad', icon: '📒' },
+            { id: 'ventas', label: 'Reporte de Ventas', icon: '📊' },
+            { id: 'inventario', label: 'Inventario', icon: '📦' },
+            { id: 'movimientos', label: 'Movimientos', icon: '📋' },
+            { id: 'contabilidad', label: 'Contabilidad', icon: '📒' },
           ].map(r => (
-            <button key={r.label}
-              className="flex items-center gap-3 p-4 border border-outline-variant rounded-lg hover:border-primary hover:bg-[#f0fdf9] transition-all text-left">
+            <button key={r.id} onClick={() => handleExportar(r.id)} disabled={generando === r.id}
+              data-testid={`export-report-${r.id}`}
+              className="flex items-center gap-3 p-4 border border-outline-variant rounded-lg hover:border-primary hover:bg-[#f0fdf9] transition-all text-left disabled:opacity-60 disabled:cursor-wait">
               <span className="text-2xl">{r.icon}</span>
               <div>
                 <p className="text-sm font-medium text-on-surface">{r.label}</p>
-                <p className="text-xs text-on-surface-variant flex items-center gap-1"><Download size={11} /> PDF / Excel</p>
+                <p className="text-xs text-on-surface-variant flex items-center gap-1">
+                  {generando === r.id
+                    ? <><Loader2 size={11} className="animate-spin" /> Generando...</>
+                    : <><Download size={11} /> PDF</>}
+                </p>
               </div>
             </button>
           ))}

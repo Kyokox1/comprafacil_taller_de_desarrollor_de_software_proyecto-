@@ -129,7 +129,7 @@ export default function UsersPage() {
             <h3 className="text-base font-semibold text-on-surface">Directorio de Personal</h3>
             <p className="text-sm text-on-surface-variant mt-0.5">{usuarios.length} usuarios registrados</p>
           </div>
-          <button onClick={() => { setEditUser(null); setForm({}); setShowModal(true) }} className="btn-primary">
+          <button onClick={() => { setEditUser(null); setForm({}); setShowModal(true) }} data-testid="users-new-btn" className="btn-primary">
             <Plus size={16} /> Nuevo Usuario
           </button>
         </div>
@@ -181,30 +181,30 @@ export default function UsersPage() {
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Nombre Completo</label>
             <input type="text" value={form.nombre || ''} onChange={e => setForm({...form, nombre: e.target.value})}
-              placeholder="Ej: Juan Mamani" className="input" />
+              placeholder="Ej: Juan Mamani" data-testid="user-form-nombre" className="input" />
           </div>
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Correo Electrónico</label>
             <input type="email" value={form.email || ''} onChange={e => setForm({...form, email: e.target.value})}
-              placeholder="usuario@comprafacil.bo" className="input" />
+              placeholder="usuario@comprafacil.bo" data-testid="user-form-email" className="input" />
           </div>
           {!editUser && (
             <>
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Contraseña</label>
                 <input type="password" value={form.password || ''} onChange={e => setForm({...form, password: e.target.value})}
-                  placeholder="••••••••" className="input" />
+                  placeholder="••••••••" data-testid="user-form-password" className="input" />
               </div>
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Confirmar Contraseña</label>
                 <input type="password" value={form.password_confirmation || ''} onChange={e => setForm({...form, password_confirmation: e.target.value})}
-                  placeholder="••••••••" className="input" />
+                  placeholder="••••••••" data-testid="user-form-password-confirm" className="input" />
               </div>
             </>
           )}
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Rol</label>
-            <select value={form.rol || ''} onChange={e => setForm({...form, rol: e.target.value})} className="input">
+            <select value={form.rol || ''} onChange={e => setForm({...form, rol: e.target.value})} data-testid="user-form-rol" className="input">
               <option value="">Seleccionar rol...</option>
               {ROLES.map(r => <option key={r} value={r}>{roleConfig[r].label}</option>)}
             </select>
@@ -221,7 +221,7 @@ export default function UsersPage() {
         </div>
         <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-outline-variant">
           <button className="btn-secondary" onClick={() => setShowModal(false)}>Cancelar</button>
-          <button className="btn-primary" onClick={handleGuardar} disabled={guardando}>
+          <button className="btn-primary" onClick={handleGuardar} data-testid="user-form-save" disabled={guardando}>
             {guardando ? 'Guardando...' : editUser ? 'Guardar Cambios' : 'Crear Usuario'}
           </button>
         </div>

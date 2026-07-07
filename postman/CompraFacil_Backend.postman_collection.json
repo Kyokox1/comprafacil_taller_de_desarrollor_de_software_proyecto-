@@ -1,0 +1,495 @@
+{
+  "info": {
+    "name": "CompraFacil_Backend",
+    "description": "Colección de pruebas E2E de backend para el sistema CompraFácil (Guía 8 - Pruebas del Sistema). Cubre autenticación, ventas (con control de stock), auditoría, contabilidad y usuarios.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "url", "value": "http://localhost:8000/api" },
+    { "key": "token_cajero", "value": "" },
+    { "key": "token_admin", "value": "" },
+    { "key": "producto_id", "value": "" },
+    { "key": "producto_stock", "value": "" },
+    { "key": "venta_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Auth",
+      "item": [
+        {
+          "name": "Login Cajero (Juan Mamani)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"juan.mamani@comprafacil.bo\",\n  \"password\": \"demo1234\"\n}"
+            },
+            "url": { "raw": "{{url}}/auth/login", "host": ["{{url}}"], "path": ["auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta contiene token', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('token');",
+                  "  pm.collectionVariables.set('token_cajero', body.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Admin (María García)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"maria.garcia@comprafacil.bo\",\n  \"password\": \"demo1234\"\n}"
+            },
+            "url": { "raw": "{{url}}/auth/login", "host": ["{{url}}"], "path": ["auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta contiene token', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('token');",
+                  "  pm.collectionVariables.set('token_admin', body.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con credenciales incorrectas",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"juan.mamani@comprafacil.bo\",\n  \"password\": \"password_incorrecto\"\n}"
+            },
+            "url": { "raw": "{{url}}/auth/login", "host": ["{{url}}"], "path": ["auth", "login"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auth/me sin token",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{url}}/auth/me", "host": ["{{url}}"], "path": ["auth", "me"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 sin token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Productos",
+      "item": [
+        {
+          "name": "GET /productos (listar y tomar uno para pruebas de stock)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_cajero}}" }],
+            "url": { "raw": "{{url}}/productos?per_page=5", "host": ["{{url}}"], "path": ["productos"], "query": [{ "key": "per_page", "value": "5" }] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve al menos un producto', () => pm.expect(body.data.length).to.be.greaterThan(0));",
+                  "const producto = body.data[0];",
+                  "pm.collectionVariables.set('producto_id', producto.id);",
+                  "pm.collectionVariables.set('producto_stock', producto.stock);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /productos/alertas (stock bajo)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_cajero}}" }],
+            "url": { "raw": "{{url}}/productos/alertas", "host": ["{{url}}"], "path": ["productos", "alertas"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Responde en menos de 500 ms', () => pm.expect(pm.response.responseTime).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Ventas (control de stock)",
+      "item": [
+        {
+          "name": "POST /ventas - cantidad excede stock disponible (debe fallar 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_cajero}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metodo_pago\": \"efectivo\",\n  \"monto_recibido\": 99999,\n  \"items\": [\n    { \"producto_id\": \"{{producto_id}}\", \"cantidad\": 999999 }\n  ]\n}"
+            },
+            "url": { "raw": "{{url}}/ventas", "host": ["{{url}}"], "path": ["ventas"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 422 - stock insuficiente', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /ventas - cantidad = 0 (debe rechazar, hallazgo CN-05)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_cajero}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metodo_pago\": \"efectivo\",\n  \"monto_recibido\": 10,\n  \"items\": [\n    { \"producto_id\": \"{{producto_id}}\", \"cantidad\": 0 }\n  ]\n}"
+            },
+            "url": { "raw": "{{url}}/ventas", "host": ["{{url}}"], "path": ["ventas"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 422 - cantidad inválida (documentado como hallazgo en Guía 8, tabla 6, caso CN-05)', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /ventas - venta válida (1 unidad, efectivo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_cajero}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metodo_pago\": \"efectivo\",\n  \"monto_recibido\": 100,\n  \"items\": [\n    { \"producto_id\": \"{{producto_id}}\", \"cantidad\": 1 }\n  ]\n}"
+            },
+            "url": { "raw": "{{url}}/ventas", "host": ["{{url}}"], "path": ["ventas"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve la venta creada con id', () => pm.expect(body.venta).to.have.property('id'));",
+                  "pm.collectionVariables.set('venta_id', body.venta.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /ventas - método de pago inválido (debe fallar 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_cajero}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metodo_pago\": \"criptomoneda\",\n  \"items\": [\n    { \"producto_id\": \"{{producto_id}}\", \"cantidad\": 1 }\n  ]\n}"
+            },
+            "url": { "raw": "{{url}}/ventas", "host": ["{{url}}"], "path": ["ventas"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 422 - metodo_pago inválido', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /ventas/{id}/anular",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_cajero}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"error_cobro\",\n  \"detalle_motivo\": \"Prueba automatizada Postman/Newman\"\n}"
+            },
+            "url": { "raw": "{{url}}/ventas/{{venta_id}}/anular", "host": ["{{url}}"], "path": ["ventas", "{{venta_id}}", "anular"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('La venta queda anulada', () => pm.expect(body.venta.estado).to.eql('anulada'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /ventas/recientes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_cajero}}" }],
+            "url": { "raw": "{{url}}/ventas/recientes", "host": ["{{url}}"], "path": ["ventas", "recientes"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Contabilidad y RBAC",
+      "item": [
+        {
+          "name": "GET /contabilidad/balance-general (tiempo de respuesta)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+            "url": { "raw": "{{url}}/contabilidad/balance-general", "host": ["{{url}}"], "path": ["contabilidad", "balance-general"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Responde en menos de 500 ms (SLA)', () => {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(500);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /contabilidad/libro-diario",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+            "url": { "raw": "{{url}}/contabilidad/libro-diario", "host": ["{{url}}"], "path": ["contabilidad", "libro-diario"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cajero intenta acceder a /usuarios (hallazgo: falta RBAC por middleware)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_cajero}}" }],
+            "url": { "raw": "{{url}}/usuarios", "host": ["{{url}}"], "path": ["usuarios"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Debería responder 403 Forbidden (documentado como hallazgo de seguridad en Guía 8, sección 8)', () => {",
+                  "  pm.expect(pm.response.code).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Auditoría",
+      "item": [
+        {
+          "name": "GET /auditoria (log debe registrar el LOGIN reciente)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+            "url": { "raw": "{{url}}/auditoria?search=LOGIN&per_page=5", "host": ["{{url}}"], "path": ["auditoria"], "query": [{ "key": "search", "value": "LOGIN" }, { "key": "per_page", "value": "5" }] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Existe al menos un evento LOGIN', () => pm.expect(body.data.length).to.be.greaterThan(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /auditoria/resumen",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+            "url": { "raw": "{{url}}/auditoria/resumen", "host": ["{{url}}"], "path": ["auditoria", "resumen"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Usuarios (Admin)",
+      "item": [
+        {
+          "name": "POST /auth/register - crear usuario (rol cajero)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_admin}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Usuario Postman Test\",\n  \"email\": \"postman.test.{{$timestamp}}@comprafacil.bo\",\n  \"password\": \"demo1234\",\n  \"password_confirmation\": \"demo1234\",\n  \"rol\": \"cajero\",\n  \"sucursal\": \"Central\"\n}"
+            },
+            "url": { "raw": "{{url}}/auth/register", "host": ["{{url}}"], "path": ["auth", "register"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /usuarios (con token admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+            "url": { "raw": "{{url}}/usuarios", "host": ["{{url}}"], "path": ["usuarios"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Dashboard",
+      "item": [
+        {
+          "name": "GET /dashboard/kpis",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token_admin}}" }],
+            "url": { "raw": "{{url}}/dashboard/kpis", "host": ["{{url}}"], "path": ["dashboard", "kpis"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import Modal from '../components/ui/Modal'
 import { useApi, useMutation } from '../hooks/useApi'
 import productoService from '../services/productoService'
 import categoriaService from '../services/categoriaService'
+import proveedorService from '../services/proveedorService'
 import { formatCurrency, getStockStatus } from '../utils/helpers'
 
 const typeConfig = {
@@ -31,6 +32,8 @@ export default function ProductsPage() {
   const params = { search, ...(categoriaFiltro && { categoria_id: categoriaFiltro }), ...(estadoFiltro && { estado: estadoFiltro }) }
   const { data: productosData, loading, refetch } = useApi(() => productoService.listar(params), [search, categoriaFiltro, estadoFiltro])
   const { data: categorias } = useApi(() => categoriaService.listar())
+  const { data: proveedoresData } = useApi(() => proveedorService.listar())
+  const proveedores = proveedoresData?.data || proveedoresData || []
 
   const { execute: ejecutarBaja, loading: bajaLoading } = useMutation((id, motivo) => productoService.darDeBaja(id, motivo))
   const { execute: ejecutarReactivar } = useMutation((id) => productoService.reactivar(id))
@@ -41,7 +44,8 @@ export default function ProductsPage() {
   const productos = productosData?.data || productosData || []
 
   const handleGuardar = async () => {
-    const { ok } = await ejecutarGuardar(form)
+    const payload = { ...form, proveedor_id: form.proveedor_id || null }
+    const { ok } = await ejecutarGuardar(payload)
     if (ok) { setShowModal(false); setForm({}); setEditProduct(null); refetch() }
   }
 
@@ -64,6 +68,10 @@ export default function ProductsPage() {
       <div><p className="font-medium text-on-surface">{v}</p>
         <p className="text-xs text-on-surface-variant">{row.categoria?.nombre}</p></div>
     )},
+    { key: 'proveedor', label: 'Proveedor / Lote', render: (_, row) => (
+      <div><p className="text-sm text-on-surface">{row.proveedor?.nombre || '—'}</p>
+        {row.lote && <p className="text-xs text-on-surface-variant font-mono">Lote: {row.lote}</p>}</div>
+    )},
     { key: 'precio_venta', label: 'Precio / Costo', render: (v, row) => (
       <div><p className="font-semibold">{formatCurrency(v)}</p>
         <p className="text-xs text-on-surface-variant">{formatCurrency(row.precio_costo)}</p></div>
@@ -78,7 +86,7 @@ export default function ProductsPage() {
     )},
     { key: 'id', label: 'Acciones', render: (_, row) => (
       <div className="flex items-center gap-1">
-        <button onClick={() => { setEditProduct(row); setForm({...row, categoria_id: row.categoria?.id}); setShowModal(true) }}
+        <button onClick={() => { setEditProduct(row); setForm({...row, categoria_id: row.categoria?.id, proveedor_id: row.proveedor?.id || ''}); setShowModal(true) }}
           className="btn-ghost p-1.5" title="Editar"><Edit2 size={15} /></button>
         {row.estado === 'activo' ? (
           <button onClick={() => { setProductoBaja(row); setShowBajaModal(true) }}
@@ -184,10 +192,22 @@ export default function ProductsPage() {
           </div>
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Categoría</label>
-            <select value={form.categoria_id || ''} onChange={e => setForm({...form, categoria_id: e.target.value})} className="input">
+            <select value={form.categoria_id || ''} onChange={e => setForm({...form, categoria_id: e.target.value})} data-testid="product-form-categoria" className="input">
               <option value="">Seleccionar...</option>
               {(categorias || []).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
+          </div>
+          <div>
+            <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Proveedor</label>
+            <select value={form.proveedor_id || ''} onChange={e => setForm({...form, proveedor_id: e.target.value})} data-testid="product-form-proveedor" className="input">
+              <option value="">Sin proveedor</option>
+              {proveedores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">N.° de Lote</label>
+            <input type="text" value={form.lote || ''} onChange={e => setForm({...form, lote: e.target.value})}
+              placeholder="Ej: LOTE-2026-014" data-testid="product-form-lote" className="input" />
           </div>
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant block mb-1.5">Precio Venta (Bs)</label>

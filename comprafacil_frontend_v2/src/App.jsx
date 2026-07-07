@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import POSPage from './pages/POSPage'
 import ProductsPage from './pages/ProductsPage'
+import InventoryPage from './pages/InventoryPage'
 import AlertsPage from './pages/AlertsPage'
 import ReportsPage from './pages/ReportsPage'
 import UsersPage from './pages/UsersPage'
@@ -39,6 +40,7 @@ function AppRoutes() {
         <Route path="dashboard" element={<RoleRoute modulo="dashboard"><DashboardPage /></RoleRoute>} />
         <Route path="pos"       element={<RoleRoute modulo="pos"><POSPage /></RoleRoute>} />
         <Route path="products"  element={<RoleRoute modulo="products"><ProductsPage /></RoleRoute>} />
+        <Route path="inventory" element={<RoleRoute modulo="products"><InventoryPage /></RoleRoute>} />
         <Route path="alerts"    element={<RoleRoute modulo="alerts"><AlertsPage /></RoleRoute>} />
         <Route path="reports"   element={<RoleRoute modulo="reports"><ReportsPage /></RoleRoute>} />
         <Route path="users"     element={<RoleRoute modulo="users"><UsersPage /></RoleRoute>} />

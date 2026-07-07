@@ -3,19 +3,22 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Producto extends Model
 {
-    use HasUuids;
+    use HasFactory, HasUuids;
 
     protected $table = 'productos';
 
     protected $fillable = [
         'categoria_id',
+        'proveedor_id',
         'nombre',
         'sku',
         'barcode',
+        'lote',
         'precio_venta',
         'precio_costo',
         'stock',
@@ -37,6 +40,11 @@ class Producto extends Model
     public function categoria()
     {
         return $this->belongsTo(Categoria::class, 'categoria_id');
+    }
+
+    public function proveedor()
+    {
+        return $this->belongsTo(Proveedor::class, 'proveedor_id');
     }
 
     public function detalleVentas()

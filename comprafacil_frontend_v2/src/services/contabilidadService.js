@@ -15,6 +15,11 @@ const contabilidadService = {
     const { data } = await api.get('/contabilidad/balance-general')
     return data
   },
+
+  async anulados(params = {}) {
+    const { data } = await api.get('/contabilidad/anulados', { params })
+    return data
+  },
 }
 
 export default contabilidadService

@@ -25,7 +25,7 @@ export default function DataTable({ columns, data, className, emptyMessage = 'Si
             </tr>
           ) : (
             data.map((row, i) => (
-              <tr key={row.id || i} className="table-row">
+              <tr key={row.id || i} data-testid="datatable-row" className="table-row">
                 {columns.map((col) => (
                   <td key={col.key} className={cn('py-3 pr-4', col.cellClassName)}>
                     {col.render ? col.render(row[col.key], row) : row[col.key]}

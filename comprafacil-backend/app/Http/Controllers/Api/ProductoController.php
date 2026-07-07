@@ -18,7 +18,7 @@ class ProductoController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Producto::with('categoria');
+        $query = Producto::with(['categoria', 'proveedor']);
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -73,7 +73,7 @@ class ProductoController extends Controller
 
         Auditoria::registrar('PRODUCT_CREATE', 'Productos', "Producto creado: {$producto->nombre} (SKU: {$producto->sku})");
 
-        return response()->json($producto->load('categoria'), 201);
+        return response()->json($producto->load(['categoria', 'proveedor']), 201);
     }
 
     /**
@@ -81,7 +81,7 @@ class ProductoController extends Controller
      */
     public function show(Producto $producto)
     {
-        return response()->json($producto->load('categoria'));
+        return response()->json($producto->load(['categoria', 'proveedor']));
     }
 
     /**
@@ -111,7 +111,7 @@ class ProductoController extends Controller
 
         Auditoria::registrar('PRODUCT_EDIT', 'Productos', "Producto actualizado: {$producto->nombre}", 'warning');
 
-        return response()->json($producto->load('categoria'));
+        return response()->json($producto->load(['categoria', 'proveedor']));
     }
 
     /**
@@ -164,7 +164,7 @@ class ProductoController extends Controller
      */
     public function alertas()
     {
-        $productos = Producto::with('categoria')
+        $productos = Producto::with(['categoria', 'proveedor'])
             ->activos()
             ->stockBajo()
             ->orderBy('stock')

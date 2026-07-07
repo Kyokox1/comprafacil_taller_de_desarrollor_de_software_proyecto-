@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\LibroDiario;
 use App\Models\Producto;
+use App\Models\Venta;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,13 @@ class ContabilidadController extends Controller
     public function libroDiario(Request $request)
     {
         $query = LibroDiario::with('venta');
+
+        // Los asientos de ventas anuladas ya no se listan aquí: se consultan
+        // aparte en GET /api/contabilidad/anulados. Esto evita que el Libro
+        // Diario mezcle asientos vigentes con anulados.
+        if (! $request->boolean('incluir_anulados')) {
+            $query->where('anulado', false);
+        }
 
         if ($request->filled('fecha_desde')) {
             $query->whereDate('fecha', '>=', $request->fecha_desde);
@@ -44,7 +52,7 @@ class ContabilidadController extends Controller
      */
     public function libroMayor(Request $request)
     {
-        $query = LibroDiario::query();
+        $query = LibroDiario::query()->where('anulado', false);
 
         if ($request->filled('fecha_desde')) {
             $query->whereDate('fecha', '>=', $request->fecha_desde);
@@ -185,6 +193,34 @@ class ContabilidadController extends Controller
             'total_patrimonio' => round($totalPatrimonio, 2),
             'total_pasivo_patrimonio' => round($totalPasivos + $totalPatrimonio, 2),
             'cuadrado' => abs($totalActivos - ($totalPasivos + $totalPatrimonio)) < 0.01,
+        ]);
+    }
+
+    /**
+     * GET /api/contabilidad/anulados
+     *
+     * Lista dedicada de ventas anuladas (separada del Libro Diario / Libro
+     * Mayor a pedido del docente): incluye el detalle de productos, el
+     * usuario que anuló y el motivo, para auditar el porqué de cada
+     * anulación sin mezclarla con la contabilidad vigente.
+     */
+    public function anulados(Request $request)
+    {
+        $query = Venta::where('estado', 'anulado')->with(['usuario', 'detalles.producto']);
+
+        if ($request->filled('fecha_desde')) {
+            $query->whereDate('anulado_at', '>=', $request->fecha_desde);
+        }
+        if ($request->filled('fecha_hasta')) {
+            $query->whereDate('anulado_at', '<=', $request->fecha_hasta);
+        }
+
+        $ventas = $query->orderByDesc('anulado_at')->get();
+
+        return response()->json([
+            'ventas' => $ventas,
+            'total_anulado' => $ventas->sum('total'),
+            'cantidad' => $ventas->count(),
         ]);
     }
 }

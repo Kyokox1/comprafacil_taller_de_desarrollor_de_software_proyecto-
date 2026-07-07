@@ -5,7 +5,9 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\ContabilidadController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\MovimientoInventarioController;
 use App\Http\Controllers\Api\ProductoController;
+use App\Http\Controllers\Api\ProveedorController;
 use App\Http\Controllers\Api\UsuarioController;
 use App\Http\Controllers\Api\VentaController;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +44,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/productos/{producto}/reactivar', [ProductoController::class, 'reactivar']);
     Route::apiResource('productos', ProductoController::class)->except(['destroy']);
 
+    // ─── Proveedores ────────────────────────────────────────────────────
+    Route::apiResource('proveedores', ProveedorController::class)->only(['index', 'store', 'show', 'update']);
+
+    // ─── Movimientos de Inventario (historial de entradas/salidas) ──────
+    Route::get('/movimientos', [MovimientoInventarioController::class, 'index']);
+
     // ─── Ventas (Punto de Venta) ────────────────────────────────────────
     Route::get('/ventas/recientes', [VentaController::class, 'recientes']);
     Route::patch('/ventas/{venta}/anular', [VentaController::class, 'anular']);
@@ -52,6 +60,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/libro-diario', [ContabilidadController::class, 'libroDiario']);
         Route::get('/libro-mayor', [ContabilidadController::class, 'libroMayor']);
         Route::get('/balance-general', [ContabilidadController::class, 'balanceGeneral']);
+        Route::get('/anulados', [ContabilidadController::class, 'anulados']);
     });
 
     // ─── Auditoría ──────────────────────────────────────────────────────
